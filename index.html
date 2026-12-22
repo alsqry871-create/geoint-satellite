@@ -18,8 +18,8 @@
   <main class="layout">
     <section class="intro">
       <p class="eyebrow">SATELLITE DISCOVERY / STAC</p>
-      <h1>اعثر على الصور الفضائية<br><em>وفق الموقع والفترة الزمنية</em></h1>
-      <p class="lead">ابحث في مشاهد Sentinel‑2، افحص تاريخ الالتقاط ونسبة الغيوم، واعرض حدود تغطية كل مشهد على الخريطة.</p>
+      <h1>كتالوج صور فضائية<br><em>حقيقية حسب الموقع والتاريخ</em></h1>
+      <p class="lead">بحث موثوق عبر مستودعات STAC، مقارنة مشاهد مؤرخة، وإضافة طبقات تحقق مستقلة دون اختلاق بيانات أو صور تجريبية.</p>
     </section>
     <section class="workspace">
       <aside class="panel search-panel">
@@ -41,6 +41,8 @@
               <option value="sentinel-2-l2a">Sentinel-2 L2A · بصري / NIR</option>
               <option value="landsat-c2-l2">Landsat C2 L2 · حراري / بصري</option>
               <option value="sentinel-1-grd">Sentinel-1 GRD · رادار</option>
+              <option value="naip">NAIP · تصوير جوي عالي الدقة</option>
+              <option value="modis-terra">MODIS Terra · حراري وسطي التردد</option>
             </select>
           </label>
           <label>فهرس المزود
@@ -88,6 +90,10 @@
           <div class="map-hint">انقر الخريطة لتحديد مركز البحث</div>
         </div>
         <div class="analysis-panel" id="analysis-panel" hidden>
+          <div class="accuracy-notice">
+            <strong>نمط الدقة الموثقة</strong>
+            <span>المقارنة تعمل فقط على أصول المصدر المتاحة. لا يتم إنشاء قيم أو صور وهمية، وغياب الدقة أو النطاقات يوقف الاستنتاج آليًا.</span>
+          </div>
           <div class="analysis-head">
             <div><h2>تحليل التغيرات</h2><p id="analysis-status">اختر مشهدين ثم شغّل التحليل.</p></div>
             <button id="compare-button" type="button">تشغيل التحليل المقارن</button>

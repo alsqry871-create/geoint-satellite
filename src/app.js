@@ -79,8 +79,12 @@ function card(item){
   const imageUrl=thumb?assetHref(thumb):''; const original=assets.visual||assets.data||assets['red']||assets.thumbnail;
   const acquired=item.properties?.datetime||item.properties?.['start_datetime']||null;
   const cloud=item.properties?.['eo:cloud_cover'];
+  const gsd=item.properties?.['gsd']??item.properties?.['eo:gsd'];
+  const platform=item.properties?.['platform']||item.collection||'غير متوفر';
+  const instrument=item.properties?.['instruments']?.join(', ')||item.properties?.['s2:product_uri']?'Sentinel متعدد النطاقات':'غير متوفر';
+  const sourceName=item.collection||'غير متوفر';
+  const quality=item.assets?.data||item.assets?.visual||item.assets?.rendered_preview? 'أصل STAC متاح':'معاينة فقط';
   const title=item.properties?.['title']||item.id;
-  const source=item.collection||'Sentinel-2 L2A';
   const div=document.createElement('article'); div.className='scene';
   div.dataset.itemId=item.id;
   const select=document.createElement('label');select.className='scene-select';
@@ -95,7 +99,16 @@ function card(item){
   const img=document.createElement('img'); img.alt='معاينة المشهد الفضائي'; img.loading='lazy'; if(imageUrl)img.src=imageUrl; else img.alt='لا تتوفر معاينة لهذا المشهد'; div.appendChild(img);
   const body=document.createElement('div');body.className='scene-body';
   const h=document.createElement('h3');h.textContent=title;body.appendChild(h);
-  const rows=[['تاريخ الالتقاط',dateOnly(acquired)],['المصدر',source],['الغيوم',Number.isFinite(cloud)?`${cloud.toFixed(1)}%`:'غير متوفر'],['معرّف المصدر',item.id]];
+  const rows=[
+    ['تاريخ الالتقاط',acquired||'غير متوفر'],
+    ['المصدر',sourceName],
+    ['منصة الاستشعار',platform],
+    ['الجهاز',instrument],
+    ['الدقة الأرضية',Number.isFinite(gsd)?`${gsd} م/بكسل`:'غير مثبت في STAC'],
+    ['الغيوم',Number.isFinite(cloud)?`${cloud.toFixed(1)}%`:'غير متوفر'],
+    ['قابلية التحليل',quality],
+    ['معرّف المصدر',item.id]
+  ];
   const sensorAssets=Object.keys(assets).filter(k=>/^(B0[2348]|red|green|blue|nir|nir08|swir|ST_B|VH|VV)/i.test(k)).slice(0,8);
   if(sensorAssets.length)rows.push(['أشرطة متاحة',sensorAssets.join(', ')]);
   rows.forEach(([k,v])=>{const row=document.createElement('div');row.className='meta';const a=document.createElement('span');a.textContent=k;const b=document.createElement('strong');b.textContent=v;row.append(a,b);body.appendChild(row);});
@@ -192,7 +205,17 @@ function formatReport(items,metric,mode){
   const sorted=items.sort((a,b)=>new Date(a.properties.datetime)-new Date(b.properties.datetime));
   const first=sorted[0],second=sorted[1];
   const confidence=confidenceLabel(metric.percent||0);
-  const modeText={change:'تغير بصري مرجّح',ndvi:'تحليل الغطاء النباتي',thermal:'مؤشرات حرارية',smoke:'مؤشرات الدخان والتغير الظاهري'}[mode];
+  const modeText={
+    change:'تغير بصري مرجّح',
+    ndvi:'تحليل الغطاء النباتي',
+    thermal:'مؤشرات حرارية',
+    smoke:'مؤشرات الدخان والتغير الظاهري',
+    excavation:'حفر ومناطق أرض مكشوفة',
+    camouflage:'تمويه نباتي/ترابي وطرق وهمية',
+    historical:'مواقع حفر قديمة',
+    vehicles:'نشاط مركبات ومعدات',
+    subsurface:'مؤشرات سطحية تحت سطحية (غير مثبتة)'
+  }[mode];
   return `
     <div class="report-title"><div><span>تقرير آلي</span><h3>${modeText}</h3></div><strong class="confidence ${confidence.className}">ثقة ${confidence.level}</strong></div>
     <dl>
@@ -213,6 +236,16 @@ function formatReport(items,metric,mode){
 async function runCompare(){
   const items=[...selectedItems.values()].sort((a,b)=>new Date(a.properties.datetime)-new Date(b.properties.datetime));
   if(items.length!==2){$('analysis-status').textContent='اختر مشهدين بالضبط.';return;}
+  const unsuitable=items.filter(item=>{
+    const assets=item.assets||{};
+    return !(assets.thumbnail||assets.visual||assets.rendered_preview||assets.preview||assets.overview);
+  });
+  if(unsuitable.length){
+    $('analysis-status').textContent='لا تتوفر معاينات قابلة للقراءة للحدثين؛ لا ينشأ تحليل وهمي.';
+    $('evidence-grid').innerHTML='';
+    $('ai-report').innerHTML='<p class="analysis-error">المشهد لا يحتوي أصل معاينة أو عنوان يمكن قراءته. افتح سجل STAC أو مزود الأصل وتحقق من الأصول قبل الاستنتاج.</p>';
+    return;
+  }
   const button=$('compare-button');button.disabled=true;$('analysis-status').textContent='جارٍ تنزيل المعاينات وقياس فرق البكسلات…';
   try{
     const [a,b]=await Promise.all([loadPixels(previewUrl(items[0])),loadPixels(previewUrl(items[1]))]);
