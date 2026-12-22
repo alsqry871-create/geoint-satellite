@@ -5,6 +5,8 @@ let centerMarker = L.marker([15.439904, 44.165822]).addTo(map);
 let searchCircle = L.circle([15.439904, 44.165822], { radius: 3000, color: '#65d5b0', weight: 1.5, fillOpacity: .07 }).addTo(map);
 let footprintLayer = L.geoJSON(null, { style: { color: '#65d5b0', weight: 2, fillColor: '#65d5b0', fillOpacity: .09 } }).addTo(map);
 const $ = id => document.getElementById(id);
+let currentItems = [];
+const selectedItems = new Map();
 $('end').value = new Date().toISOString().slice(0,10);
 $('cloud').addEventListener('input', () => $('cloud-value').textContent = `${$('cloud').value}%`);
 function updateLocation(lat, lon) {
@@ -31,10 +33,22 @@ function card(item){
   const title=item.properties?.['title']||item.id;
   const source=item.collection||'Sentinel-2 L2A';
   const div=document.createElement('article'); div.className='scene';
+  div.dataset.itemId=item.id;
+  const select=document.createElement('label');select.className='scene-select';
+  const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.className='scene-check';
+  checkbox.addEventListener('change',()=>{
+    if(checkbox.checked){selectedItems.set(item.id,item);}else{selectedItems.delete(item.id);}
+    if(selectedItems.size>2){const first=selectedItems.keys().next().value;selectedItems.delete(first);const firstBox=div.parentElement.querySelector(`[data-item-id="${CSS.escape(first)}"] .scene-check`);if(firstBox)firstBox.checked=false;}
+    renderTimeline();
+  });
+  select.append(checkbox,'إدراج في التسلسل');
+  div.appendChild(select);
   const img=document.createElement('img'); img.alt='معاينة المشهد الفضائي'; img.loading='lazy'; if(imageUrl)img.src=imageUrl; else img.alt='لا تتوفر معاينة لهذا المشهد'; div.appendChild(img);
   const body=document.createElement('div');body.className='scene-body';
   const h=document.createElement('h3');h.textContent=title;body.appendChild(h);
   const rows=[['تاريخ الالتقاط',dateOnly(acquired)],['المصدر',source],['الغيوم',Number.isFinite(cloud)?`${cloud.toFixed(1)}%`:'غير متوفر'],['معرّف المصدر',item.id]];
+  const sensorAssets=Object.keys(assets).filter(k=>/^(B0[2348]|red|green|blue|nir|nir08|swir|ST_B|VH|VV)/i.test(k)).slice(0,8);
+  if(sensorAssets.length)rows.push(['أشرطة متاحة',sensorAssets.join(', ')]);
   rows.forEach(([k,v])=>{const row=document.createElement('div');row.className='meta';const a=document.createElement('span');a.textContent=k;const b=document.createElement('strong');b.textContent=v;row.append(a,b);body.appendChild(row);});
   const actions=document.createElement('div');actions.className='scene-actions';
   const details=document.createElement('a');details.href=item.links?.find(x=>x.rel==='self')?.href||'#';details.target='_blank';details.rel='noopener';details.textContent='سجل STAC';
@@ -47,18 +61,109 @@ async function runSearch(e){
   if(!start||!end||start>end)return showError('تحقق من نطاق التاريخ.');
   if(radius<1||radius>100)return showError('نطاق البحث يجب أن يكون بين 1 و100 كيلومتر.');
   updateLocation(lat,lon);map.fitBounds(searchCircle.getBounds(),{padding:[20,20]});
-  const button=$('search-button');button.disabled=true;button.textContent='جارٍ البحث في الأرشيف…';$('status-text').textContent='الاتصال بفهرس STAC العام…';$('results').innerHTML='';footprintLayer.clearLayers();
-  const body={collections:['sentinel-2-l2a'],intersects:circlePolygon(lon,lat,radius),datetime:`${start}T00:00:00Z/${end}T23:59:59Z`,limit:100,query:{'eo:cloud_cover':{lte:cloud}}};
+  const button=$('search-button');button.disabled=true;button.textContent='جارٍ البحث في الأرشيف…';$('status-text').textContent='الاتصال بفهرس STAC العام…';$('results').innerHTML='';footprintLayer.clearLayers();selectedItems.clear();
+  const collection=$('collection').value;
+  const body={collections:[collection],intersects:circlePolygon(lon,lat,radius),datetime:`${start}T00:00:00Z/${end}T23:59:59Z`,limit:100};
+  if(collection!=='sentinel-1-grd')body.query={'eo:cloud_cover':{lte:cloud}};
   try{
     const response=await fetch(STAC_URL,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/geo+json'},body:JSON.stringify(body)});
     if(!response.ok)throw new Error(`STAC HTTP ${response.status}`);
     const data=await response.json();const items=(data.features||[]).filter(x=>x.properties?.datetime).sort((a,b)=>new Date(b.properties.datetime)-new Date(a.properties.datetime));
+    currentItems=items;
     $('result-count').textContent=`${items.length} مشاهد`;$('status-text').textContent=`تم العثور على ${items.length} مشاهد مؤرخة تطابق مرشحات البحث.`;
+    $('analysis-panel').hidden=!items.length;
     if(!items.length){$('results').innerHTML='<div class="empty"><span>⌕</span><b>لا توجد مشاهد مطابقة</b><p>وسّع الفترة الزمنية أو ارفع حد الغيوم أو غيّر الموقع.</p></div>';return;}
     items.forEach(item=>{if(item.geometry)footprintLayer.addData(item);$('results').appendChild(card(item));});
     if(footprintLayer.getLayers().length)map.fitBounds(footprintLayer.getBounds(),{padding:[25,25],maxZoom:13});
+    renderTimeline();
   }catch(err){showError(`تعذر الاتصال بمصدر الصور: ${err.message}. تحقق من الاتصال ثم أعد المحاولة.`);}
   finally{button.disabled=false;button.innerHTML='<span>⌕</span> البحث عن المشاهد';}
 }
+function renderTimeline(){
+  const timeline=$('timeline');
+  const items=[...selectedItems.values()].sort((a,b)=>new Date(a.properties.datetime)-new Date(b.properties.datetime));
+  timeline.innerHTML='';
+  if(!items.length){timeline.innerHTML='<div class="timeline-empty">اختر مشهدين من بطاقات النتائج لبناء تسلسل زمني. يسقط الاختيار الإضافي تلقائيًا بعد المشهدين.</div>';return;}
+  items.forEach((item,index)=>{
+    const step=document.createElement('div');step.className='timeline-step';
+    step.innerHTML=`<span>${index===0?'مرجع':'مقارنة'}</span><strong>${dateOnly(item.properties?.datetime)}</strong><small>${item.id}</small>`;
+    timeline.appendChild(step);
+  });
+  $('analysis-status').textContent=items.length===2?'المشهدان جاهزان للمقارنة المحلية.':'اختر مشهدًا ثانياً للمقارنة.';
+}
+function previewUrl(item){
+  const assets=item.assets||{};
+  const asset=assets.thumbnail||assets.rendered_preview||assets.visual||assets.overview||assets.data;
+  return asset?assetHref(asset):'';
+}
+async function loadPixels(url){
+  if(!url)return null;
+  const image=new Image();
+  image.crossOrigin='anonymous';
+  const loaded=await new Promise((resolve,reject)=>{image.onload=()=>resolve(image);image.onerror=()=>reject(new Error('لا تسمح معاينة المصدر بقراءة بكسلاتها من المتصفح'));image.src=url;});
+  const size=128,canvas=document.createElement('canvas');canvas.width=size;canvas.height=size;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(loaded,0,0,size,size);
+  return ctx.getImageData(0,0,size,size).data;
+}
+function calculateVisualChange(a,b){
+  let changed=0,total=0,brightnessDelta=0;
+  for(let i=0;i<a.length;i+=4){
+    if(a[i+3]<16||b[i+3]<16)continue;
+    const delta=Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2]);
+    brightnessDelta+=delta/3;
+    if(delta>45)changed++;
+    total++;
+  }
+  return {percent:total?(changed/total)*100:0,brightnessDelta:total?brightnessDelta/total:0};
+}
+function confidenceLabel(percent){
+  if(percent>=12)return {level:'مرتفع',className:'high'};
+  if(percent>=5)return {level:'متوسط',className:'medium'};
+  return {level:'منخفض',className:'low'};
+}
+function formatReport(items,metric,mode){
+  const sorted=items.sort((a,b)=>new Date(a.properties.datetime)-new Date(b.properties.datetime));
+  const first=sorted[0],second=sorted[1];
+  const confidence=confidenceLabel(metric.percent||0);
+  const modeText={change:'تغير بصري مرجّح',ndvi:'تحليل الغطاء النباتي',thermal:'مؤشرات حرارية',smoke:'مؤشرات الدخان والتغير الظاهري'}[mode];
+  return `
+    <div class="report-title"><div><span>تقرير آلي</span><h3>${modeText}</h3></div><strong class="confidence ${confidence.className}">ثقة ${confidence.level}</strong></div>
+    <dl>
+      <dt>الفترة الزمنية</dt><dd>${dateOnly(first.properties.datetime)} ← ${dateOnly(second.properties.datetime)}</dd>
+      <dt>المكان</dt><dd>${$('lat').value}, ${$('lon').value}</dd>
+      <dt>نسبة التغير المرئي</dt><dd>${(metric.percent||0).toFixed(2)}%</dd>
+      <dt>دراسة ميدانية</dt><dd>${second.collection||$('collection').value}</dd>
+    </dl>
+    <p>${metric.note||'يتطلب التأكيد بمشهد ثنائي الطور أو مصدر حراري مستقل. لا يعتبر التغير بصريًا دليلًا آليًا على حادث أو نشاط بشري.'}</p>
+    <div class="report-links">
+      <a href="https://firms.modaps.eosdis.nasa.gov/map/" target="_blank" rel="noopener">خريطة الحرائق NASA FIRMS</a>
+      <a href="https://worldview.earthdata.nasa.gov/" target="_blank" rel="noopener">NASA Worldview</a>
+      <a href="${previewUrl(first)||'#'}" target="_blank" rel="noopener">المشهد المرجعي</a>
+      <a href="${previewUrl(second)||'#'}" target="_blank" rel="noopener">مشهد المقارنة</a>
+    </div>
+  `;
+}
+async function runCompare(){
+  const items=[...selectedItems.values()].sort((a,b)=>new Date(a.properties.datetime)-new Date(b.properties.datetime));
+  if(items.length!==2){$('analysis-status').textContent='اختر مشهدين بالضبط.';return;}
+  const button=$('compare-button');button.disabled=true;$('analysis-status').textContent='جارٍ تنزيل المعاينات وقياس فرق البكسلات…';
+  try{
+    const [a,b]=await Promise.all([loadPixels(previewUrl(items[0])),loadPixels(previewUrl(items[1]))]);
+    if(!a||!b)throw new Error('تعذر تحميل المعاينات.');
+    const metric=calculateVisualChange(a,b);
+    const mode=$('analysis-mode').value;
+    const notes={
+      change:'يُقاس الاختلاف من معاينات مصغّرة غير مقيدة، وقد ينتج عن الغيوم أو اختلاف الإضاءة أو الفصل الموسمي أو معالجة المصدر.',
+      ndvi:'للتمييز الحقيقي للغطاء النباتي يلزم أشرطة الأحمر والقريب تحت الحمراء (Red/NIR) بنطاقات المصدر، وليس المعاينة المرئية وحدها.',
+      thermal:'اللون المرئي لا يكشف الحرارة. استخدم حزم Landsat ST_B10 أو GOES/FIRMS ونطاقات حرارية مع تاريخ متزامن للتأكد.',
+      smoke:'الهبوط البصري قد يشير للدخان أو الغيوم أو الظلال؛ يجب فحص قناة aerosol أو سلسلة حرارية مستقلة.'
+    };
+    metric.note=notes[mode];
+    $('ai-report').innerHTML=formatReport(items,metric,mode);
+    $('analysis-status').textContent='اكتمل التحليل المحلي؛ راجع القيود ومصدر البيانات.';
+  }catch(err){$('analysis-status').textContent=err.message;$('ai-report').innerHTML=`<p class="analysis-error">${err.message}. جرّب مشهدين بصريين من Sentinel-2 أو Landsat.</p>`;}
+  finally{button.disabled=false;}
+}
+$('compare-button').addEventListener('click',runCompare);
 function showError(message){$('status-text').textContent=message;$('results').innerHTML=`<div class="empty"><span>!</span><b>تعذر تنفيذ البحث</b><p>${message}</p></div>`;$('result-count').textContent='0 مشاهد';}
 $('search-form').addEventListener('submit',runSearch);

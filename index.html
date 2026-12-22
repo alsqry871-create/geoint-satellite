@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="description" content="GEOINT Satellite — البحث المفتوح عن مشاهد الأقمار الصناعية حسب الموقع والتاريخ." />
   <title>GEOINT Satellite | البحث الفضائي</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
   <link rel="stylesheet" href="src/styles.css" />
 </head>
 <body>
@@ -23,6 +23,13 @@
       <aside class="panel search-panel">
         <div class="panel-heading"><h2>إعداد البحث</h2><span class="step">01</span></div>
         <form id="search-form">
+          <label>المستشعر / مجموعة البيانات
+            <select id="collection">
+              <option value="sentinel-2-l2a">Sentinel-2 L2A · بصري / NIR</option>
+              <option value="landsat-c2-l2">Landsat C2 L2 · حراري / بصري</option>
+              <option value="sentinel-1-grd">Sentinel-1 GRD · رادار</option>
+            </select>
+          </label>
           <label>خط العرض (Latitude)<input id="lat" type="number" step="any" value="15.439904" required /></label>
           <label>خط الطول (Longitude)<input id="lon" type="number" step="any" value="44.165822" required /></label>
           <label>نطاق البحث<input id="radius" type="number" min="1" max="100" value="3" required /><small>كيلومتر حول النقطة</small></label>
@@ -31,6 +38,14 @@
             <label>إلى تاريخ<input id="end" type="date" required /></label>
           </div>
           <label>أقصى نسبة غيوم <strong id="cloud-value">30%</strong><input id="cloud" type="range" min="0" max="100" value="30" /></label>
+          <label>نوع التحليل
+            <select id="analysis-mode">
+              <option value="change">رصد التغيرات ومقارنة مشهدين</option>
+              <option value="ndvi">دليل الغطاء النباتي NDVI</option>
+              <option value="thermal">مؤشرات الحرارة والانبعاثات الحرارية</option>
+              <option value="smoke">مؤشرات دخان/هبوط الغطاء بصريًا</option>
+            </select>
+          </label>
           <button id="search-button" type="submit"><span>⌕</span> البحث عن المشاهد</button>
           <button id="reset-button" class="secondary" type="button">إعادة ضبط الموقع</button>
         </form>
@@ -38,13 +53,21 @@
       </aside>
       <section class="results-area">
         <div class="map-wrap"><div id="map" aria-label="خريطة منطقة البحث"></div><div class="map-hint">انقر الخريطة لتحديد مركز البحث</div></div>
+        <div class="analysis-panel" id="analysis-panel" hidden>
+          <div class="analysis-head">
+            <div><h2>تحليل التغيرات</h2><p id="analysis-status">اختر مشهدين ثم شغّل التحليل.</p></div>
+            <button id="compare-button" type="button">تشغيل التحليل المقارن</button>
+          </div>
+          <div id="timeline" class="timeline"></div>
+          <div id="ai-report" class="ai-report"></div>
+        </div>
         <div class="results-head"><div><h2>المشاهد المكتشفة</h2><p id="status-text">حدد المنطقة والفترة ثم ابدأ البحث.</p></div><span id="result-count" class="count">0 مشاهد</span></div>
         <div id="results" class="results"><div class="empty"><span>◎</span><b>لا توجد نتائج بعد</b><p>ستظهر هنا المشاهد الفضائية المطابقة.</p></div></div>
       </section>
     </section>
   </main>
   <footer>GEOINT Satellite · Open satellite discovery · لا تمثل النتائج تحليلاً استخباراتياً أو إثباتاً لحدث.</footer>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="vendor/leaflet/leaflet.js"></script>
   <script src="src/app.js"></script>
 </body>
 </html>
