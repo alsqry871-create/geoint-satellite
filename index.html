@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="GEOINT Satellite — البحث المفتوح عن مشاهد الأقمار الصناعية حسب الموقع والتاريخ." />
+  <title>GEOINT Satellite | البحث الفضائي</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="src/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">G</span><div><strong>GEOINT SATELLITE</strong><small>منصة البحث الفضائي المفتوح</small></div></div>
+    <span class="status"><i></i> نسخة تأسيسية · مجانية</span>
+  </header>
+  <main class="layout">
+    <section class="intro">
+      <p class="eyebrow">SATELLITE DISCOVERY / STAC</p>
+      <h1>اعثر على الصور الفضائية<br><em>وفق الموقع والفترة الزمنية</em></h1>
+      <p class="lead">ابحث في مشاهد Sentinel‑2، افحص تاريخ الالتقاط ونسبة الغيوم، واعرض حدود تغطية كل مشهد على الخريطة.</p>
+    </section>
+    <section class="workspace">
+      <aside class="panel search-panel">
+        <div class="panel-heading"><h2>إعداد البحث</h2><span class="step">01</span></div>
+        <form id="search-form">
+          <label>خط العرض (Latitude)<input id="lat" type="number" step="any" value="15.439904" required /></label>
+          <label>خط الطول (Longitude)<input id="lon" type="number" step="any" value="44.165822" required /></label>
+          <label>نطاق البحث<input id="radius" type="number" min="1" max="100" value="3" required /><small>كيلومتر حول النقطة</small></label>
+          <div class="two-col">
+            <label>من تاريخ<input id="start" type="date" value="2024-01-01" required /></label>
+            <label>إلى تاريخ<input id="end" type="date" required /></label>
+          </div>
+          <label>أقصى نسبة غيوم <strong id="cloud-value">30%</strong><input id="cloud" type="range" min="0" max="100" value="30" /></label>
+          <button id="search-button" type="submit"><span>⌕</span> البحث عن المشاهد</button>
+          <button id="reset-button" class="secondary" type="button">إعادة ضبط الموقع</button>
+        </form>
+        <div class="source-note"><b>مصدر البيانات</b><span>Earth Search STAC · Sentinel‑2 L2A</span><small>تُعرض النتائج بحسب وقت الالتقاط المسجل لدى المصدر، وليس تاريخ رفع الملف.</small></div>
+      </aside>
+      <section class="results-area">
+        <div class="map-wrap"><div id="map" aria-label="خريطة منطقة البحث"></div><div class="map-hint">انقر الخريطة لتحديد مركز البحث</div></div>
+        <div class="results-head"><div><h2>المشاهد المكتشفة</h2><p id="status-text">حدد المنطقة والفترة ثم ابدأ البحث.</p></div><span id="result-count" class="count">0 مشاهد</span></div>
+        <div id="results" class="results"><div class="empty"><span>◎</span><b>لا توجد نتائج بعد</b><p>ستظهر هنا المشاهد الفضائية المطابقة.</p></div></div>
+      </section>
+    </section>
+  </main>
+  <footer>GEOINT Satellite · Open satellite discovery · لا تمثل النتائج تحليلاً استخباراتياً أو إثباتاً لحدث.</footer>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="src/app.js"></script>
+</body>
+</html>
