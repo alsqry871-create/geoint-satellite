@@ -123,6 +123,23 @@
         cloud_cover: item.properties && item.properties['eo:cloud_cover'],
         stac: item.links && item.links.find(link => link.rel === 'self') ? item.links.find(link => link.rel === 'self').href : ''
       })),
+      methodology: {
+        spatial_comparison: 'تناظري بصري خشن ومقارنة فرق بكسلي على معاينات مصغرة.',
+        temporal_comparison: 'فرز المشاهد بحسب تاريخ الالتقاط، لا بحسب تاريخ الرفع.',
+        confidence_model: 'ثقة مبنية على اتساع التغير وفرق السطوع فقط؛ ليست احتمالية ختامية.',
+        external_validation: 'NASA FIRMS وWorldview وSentinel-1 وLandsat المطلوبة للتحقق المستقل.'
+      },
+      quality_control: {
+        cloud_filter: 'مرشح الغيوم متاح للعينات التي تحتوي eo:cloud_cover.',
+        provenance: 'معرّفات STAC وتواريخ الالتقاط روابط المصدر محفوظة.',
+        unresolved_biases: ['اختلاف الإضاءة', 'الموسمية', 'الغيوم والظلال', 'فرق المعالجة', 'عدم تغطية Pixel-accurate']
+      },
+      alternative_hypotheses: [
+        'تغير موسمي طبيعي في الغطاء أو الرطوبة',
+        'تآكل أو بناء أو زراعة غير موضوع التحليل',
+        'فرق سحاب وظل واتجاه إضاءة',
+        'اختلاف معايرة أو تصحيح مزود STAC'
+      ],
       disposition: 'تحليل إشاري، لا يمثل حُكمًا استخبارياً نهائيًا.',
       prohibited_claim: 'لا توجد في هذه المنصة قدرة مثبتة لكشف عبوات، مركبات فردية، هويات أو جيولوجيا تحت سطحية.'
     };
@@ -138,6 +155,33 @@
     URL.revokeObjectURL(url);
   }
 
+  function downloadCsv(report) {
+    const rows = [
+      ['schema', 'location_lat', 'location_lon', 'analysis', 'confidence', 'percent', 'observation_id', 'collection', 'acquired_at', 'cloud_cover', 'stac'],
+      ...report.observations.map(item => [
+        report.schema,
+        report.location.lat,
+        report.location.lon,
+        report.analysis.title,
+        report.analysis.confidence,
+        report.analysis.percent,
+        item.id,
+        item.collection,
+        item.acquired_at,
+        item.cloud_cover ?? '',
+        item.stac
+      ])
+    ];
+    const csv = rows.map(row => row.map(value => `"${String(value ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `geoint-observations-${new Date().toISOString().slice(0, 10)}.csv`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
   function downloadHtml(report) {
     const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
     const html = `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>GEOINT Report</title>
@@ -145,7 +189,9 @@
       <main><h1>${escape(report.analysis.title)}</h1><p class="muted">${escape(report.generated_at)} · ثقة: ${escape(report.analysis.confidence)}</p>
       <div class="card">${escape(report.analysis.findings.join(' '))}</div>
       <h2>الملاحظات الرقمية</h2><table><tr><th>المؤشر</th><td>${escape(report.analysis.percent.toFixed(2))}% تغير</td></tr><tr><th>الموقع</th><td>${escape(report.location.lat)}, ${escape(report.location.lon)}</td></tr></table>
+      <h2>المنهجية وضبط الجودة</h2><table><tr><th>المقارنة المكانية</th><td>${escape(report.methodology.spatial_comparison)}</td></tr><tr><th>المقارنة الزمنية</th><td>${escape(report.methodology.temporal_comparison)}</td></tr><tr><th>نموذج الثقة</th><td>${escape(report.methodology.confidence_model)}</td></tr><tr><th>التحقق الخارجي</th><td>${escape(report.methodology.external_validation)}</td></tr></table>
       <h2>المشاهد</h2>${report.observations.map(item => `<div class="card"><b>${escape(item.collection)}</b><br>${escape(item.id)}<br>${escape(item.acquired_at)}<br><a href="${escape(item.stac)}">سجل STAC</a></div>`).join('')}
+      <h2>الفرضيات البديلة</h2><ul>${report.alternative_hypotheses.map(item => `<li>${escape(item)}</li>`).join('')}</ul>
       <h2>القيود</h2><p>${escape(report.analysis.limit)}</p><p>${escape(report.prohibited_claim)}</p></main>`;
     const blob = new Blob([html], { type: 'text/html' });
     const url = URL.createObjectURL(blob);
@@ -156,5 +202,25 @@
     URL.revokeObjectURL(url);
   }
 
-  window.GEOINTIntelligence = { analyze, evidenceCards, reportObject, downloadJson, downloadHtml };
+  function printPdf(report) {
+    const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+    const win = window.open('', '_blank', 'noopener,noreferrer');
+    if (!win) {
+      downloadHtml(report);
+      return;
+    }
+    win.document.write(`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>GEOINT Technical Report</title>
+      <style>@page{size:A4;margin:12mm}body{font-family:Tahoma,Arial,sans-serif;color:#17202a}h1,h2{color:#176a55}.header{border-bottom:3px solid #65d5b0;padding-bottom:10px}.card{border-right:4px solid #65d5b0;padding:10px;background:#eef8f4;margin:8px 0;break-inside:avoid}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccd8dc;padding:7px;text-align:right}footer{margin-top:20px;border-top:1px solid #ccd8dc;color:#60717a;font-size:10px}</style>
+      <main><header class="header"><h1>${escape(report.analysis.title)}</h1><p>GEOINT Satellite · ${escape(report.generated_at)}</p></header>
+      <h2>ملخص تنفيذي</h2><div class="card">${escape(report.analysis.findings.join(' '))}</div>
+      <h2>منهجية وتحليل مؤشرات</h2><table><tr><th>الموقع</th><td>${escape(report.location.lat)}, ${escape(report.location.lon)}</td></tr><tr><th>الثقة الرقمية</th><td>${escape(report.analysis.confidence)}</td></tr><tr><th>التغير المرئي</th><td>${escape(report.analysis.percent.toFixed(2))}%</td></tr><tr><th>المؤشرات</th><td>${escape(report.analysis.indicators.join(' · '))}</td></tr></table>
+      <h2>المشاهد والدليل</h2>${report.observations.map(item => `<div class="card"><b>${escape(item.collection)} — ${escape(item.id)}</b><br>التاريخ: ${escape(item.acquired_at)} · الغيوم: ${escape(item.cloud_cover ?? 'غير متوفر')}<br>${escape(item.stac)}</div>`).join('')}
+      <h2>الفرضيات البديلة</h2><p>التغيّر الموسمي، الاختلافات الشمسية، الغيوم، الظلال، معالجة المزود، والبناء غير المقصود محتملة وقد تنتج نمطًا مطابقًا جزئيًا.</p>
+      <h2>القيود</h2><p>${escape(report.analysis.limit)}</p><p>${escape(report.disposition)}</p><p>${escape(report.prohibited_claim)}</p>
+      <footer>تقرير إشاري قابل للتدقيق؛ لا يستخدم بديلاً عن مسح ميداني أو بيانات محكومة الحقوق.</footer></main>`);
+    win.document.close();
+    setTimeout(() => win.print(), 300);
+  }
+
+  window.GEOINTIntelligence = { analyze, evidenceCards, reportObject, downloadJson, downloadHtml, downloadCsv, printPdf };
 })();

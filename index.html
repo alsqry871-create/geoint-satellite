@@ -6,6 +6,7 @@
   <meta name="description" content="GEOINT Satellite — البحث المفتوح عن مشاهد الأقمار الصناعية حسب الموقع والتاريخ." />
   <title>GEOINT Satellite | البحث الفضائي</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1220'/%3E%3Ctext x='32' y='43' font-size='38' text-anchor='middle' fill='%2365d5b0' font-family='Arial'%3EG%3C/text%3E%3C/svg%3E" />
+  <link rel="manifest" href="manifest.webmanifest" />
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
   <link rel="stylesheet" href="src/styles.css" />
 </head>
@@ -22,24 +23,44 @@
     </section>
     <section class="workspace">
       <aside class="panel search-panel">
-        <div class="panel-heading"><h2>إعداد البحث</h2><span class="step">01</span></div>
+        <div class="panel-heading">
+          <h2>إعداد البحث</h2>
+          <div class="panel-actions"><button id="panel-toggle" class="icon-button" type="button" title="طي أو إظهار لوحة البحث" aria-label="طي لوحة البحث">−</button><span class="step">01</span></div>
+        </div>
+        <details class="field-controls" id="field-controls">
+          <summary>إخفاء أو إظهار الخانات</summary>
+          <label><input type="checkbox" data-field-toggle="collection" checked /> المستشعر</label>
+          <label><input type="checkbox" data-field-toggle="location" checked /> الإحداثيات والنطاق</label>
+          <label><input type="checkbox" data-field-toggle="dates" checked /> الفترة الزمنية</label>
+          <label><input type="checkbox" data-field-toggle="cloud" checked /> الغيوم</label>
+          <label><input type="checkbox" data-field-toggle="analysis-mode" checked /> وضع التحليل</label>
+        </details>
         <form id="search-form">
-          <label>المستشعر / مجموعة البيانات
+          <label data-field="collection">المستشعر / مجموعة البيانات
             <select id="collection">
               <option value="sentinel-2-l2a">Sentinel-2 L2A · بصري / NIR</option>
               <option value="landsat-c2-l2">Landsat C2 L2 · حراري / بصري</option>
               <option value="sentinel-1-grd">Sentinel-1 GRD · رادار</option>
             </select>
           </label>
+          <label>فهرس المزود
+            <select id="provider">
+              <option value="earth-search">AWS Earth Search</option>
+              <option value="planetary-computer">Microsoft Planetary Computer</option>
+              <option value="copernicus">Copernicus Data Space STAC</option>
+            </select>
+          </label>
+          <div data-field="location">
           <label>خط العرض (Latitude)<input id="lat" type="number" step="any" value="15.439904" required /></label>
           <label>خط الطول (Longitude)<input id="lon" type="number" step="any" value="44.165822" required /></label>
           <label>نطاق البحث<input id="radius" type="number" min="1" max="100" value="3" required /><small>كيلومتر حول النقطة</small></label>
-          <div class="two-col">
+          </div>
+          <div class="two-col" data-field="dates">
             <label>من تاريخ<input id="start" type="date" value="2024-01-01" required /></label>
             <label>إلى تاريخ<input id="end" type="date" required /></label>
           </div>
-          <label>أقصى نسبة غيوم <strong id="cloud-value">30%</strong><input id="cloud" type="range" min="0" max="100" value="30" /></label>
-          <label>نوع التحليل
+          <label data-field="cloud">أقصى نسبة غيوم <strong id="cloud-value">30%</strong><input id="cloud" type="range" min="0" max="100" value="30" /></label>
+          <label data-field="analysis-mode">نوع التحليل
             <select id="analysis-mode">
               <option value="change">رصد التغيرات ومقارنة مشهدين</option>
               <option value="ndvi">دليل الغطاء النباتي NDVI</option>
@@ -58,7 +79,14 @@
         <div class="source-note"><b>مصدر البيانات</b><span>Earth Search STAC · Sentinel‑2 L2A</span><small>تُعرض النتائج بحسب وقت الالتقاط المسجل لدى المصدر، وليس تاريخ رفع الملف.</small></div>
       </aside>
       <section class="results-area">
-        <div class="map-wrap"><div id="map" aria-label="خريطة منطقة البحث"></div><div class="map-hint">انقر الخريطة لتحديد مركز البحث</div></div>
+        <div class="map-wrap">
+          <div id="map" aria-label="خريطة منطقة البحث"></div>
+          <div class="map-tools">
+            <button id="camera-button" class="map-tool" type="button" title="لقطة الخريطة بجودة عالية" aria-label="لقطة الخريطة">📷</button>
+            <button id="fullscreen-button" class="map-tool" type="button" title="ملء الشاشة" aria-label="ملء الشاشة">⛶</button>
+          </div>
+          <div class="map-hint">انقر الخريطة لتحديد مركز البحث</div>
+        </div>
         <div class="analysis-panel" id="analysis-panel" hidden>
           <div class="analysis-head">
             <div><h2>تحليل التغيرات</h2><p id="analysis-status">اختر مشهدين ثم شغّل التحليل.</p></div>
@@ -70,6 +98,8 @@
           <div class="report-actions">
             <button id="export-json" class="secondary" type="button">تصدير دليل JSON</button>
             <button id="export-html" type="button">تصدير تقرير HTML</button>
+            <button id="export-csv" class="secondary" type="button">تصدير CSV</button>
+            <button id="export-pdf" type="button">طباعة / حفظ PDF</button>
           </div>
         </div>
         <div class="results-head"><div><h2>المشاهد المكتشفة</h2><p id="status-text">حدد المنطقة والفترة ثم ابدأ البحث.</p></div><span id="result-count" class="count">0 مشاهد</span></div>
@@ -79,6 +109,7 @@
   </main>
   <footer>GEOINT Satellite · Open satellite discovery · لا تمثل النتائج تحليلاً استخباراتياً أو إثباتاً لحدث.</footer>
   <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="vendor/html2canvas/html2canvas.min.js"></script>
   <script src="src/intelligence.js"></script>
   <script src="src/app.js"></script>
 </body>

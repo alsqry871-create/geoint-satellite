@@ -24,6 +24,9 @@ python -m http.server 8000
 ## النطاق الحالي
 
 - مجموعات البيانات: `sentinel-2-l2a` و`landsat-c2-l2` و`sentinel-1-grd` عبر Earth Search STAC.
+- مزودات STAC قابلة للتبديل: AWS Earth Search وMicrosoft Planetary Computer وCopernicus Data Space، مع رجوع تلقائي عند تعطل مزود.
+- واجهة قابلة للتثبيت كPWA، مع لقطة خريطة عالية الدقة وتنزيل أصول المشاهد.
+- تصدير تقرير تقني HTML/طباعة PDF، دليل JSON، وجدول CSV للتدقيق والاستيعاب في نظم خارجية.
 - البحث: دائرة حول نقطة، فترة زمنية، حد أقصى للغيوم.
 - التسلسل الزمني: اختيار مشهدين لبناء خط زمني ومقارنة بكسلية أساسية.
 - التحليل المحلي: كشف اختلاف بصري، ومؤشرات NDVI وحرارة ودخان قابلة للقراءة، مع تقرير وقيود منهجية.
@@ -52,9 +55,12 @@ geoint-satellite/
 ├── README.md
 ├── LICENSE
 ├── .gitignore
+├── manifest.webmanifest
+├── sw.js
 ├── docs/
 │   └── DATA_MODEL.md
 └── src/
     ├── app.js
+    ├── intelligence.js
     └── styles.css
 ```

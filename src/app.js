@@ -1,4 +1,9 @@
 const STAC_URL = 'https://earth-search.aws.element84.com/v1/search';
+const STAC_PROVIDERS = {
+  'earth-search': 'https://earth-search.aws.element84.com/v1/search',
+  'planetary-computer': 'https://planetarycomputer.microsoft.com/api/stac/v1/search',
+  'copernicus': 'https://stac.dataspace.copernicus.eu/v1/search'
+};
 const map = L.map('map', { zoomControl: true }).setView([15.439904, 44.165822], 12);
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
 let centerMarker = L.marker([15.439904, 44.165822]).addTo(map);
@@ -19,6 +24,34 @@ function updateLocation(lat, lon) {
 map.on('click', e => updateLocation(e.latlng.lat, e.latlng.lng));
 $('radius').addEventListener('change', () => searchCircle.setRadius(Number($('radius').value) * 1000));
 $('reset-button').addEventListener('click', () => { updateLocation(15.439904,44.165822); map.setView([15.439904,44.165822],12); });
+$('panel-toggle').addEventListener('click',()=>{
+  const form=$('search-form');
+  const controls=$('field-controls');
+  const collapsed=form.hidden;
+  form.hidden=!collapsed;
+  controls.hidden=!collapsed;
+  $('panel-toggle').textContent=collapsed?'−':'+';$('panel-toggle').setAttribute('aria-label',collapsed?'طي لوحة البحث':'إظهار لوحة البحث');
+});
+document.querySelectorAll('[data-field-toggle]').forEach(toggle=>{
+  toggle.addEventListener('change',()=>{
+    document.querySelectorAll(`[data-field="${toggle.dataset.fieldToggle}"]`).forEach(field=>{field.hidden=!toggle.checked;});
+  });
+});
+$('camera-button').addEventListener('click',async()=>{
+  try{
+    map.invalidateSize();
+    const scale=2;
+    const canvas=await html2canvas(document.querySelector('.map-wrap'),{useCORS:true,allowTaint:false,scale,backgroundColor:'#17283a',logging:false});
+    const link=document.createElement('a');
+    link.download=`geoint-map-${new Date().toISOString().replace(/[:.]/g,'-')}.png`;
+    link.href=canvas.toDataURL('image/png',1);link.click();
+  }catch(error){$('status-text').textContent=`تعذر إنشاء لقطة الخريطة: ${error.message}`;}
+});
+$('fullscreen-button').addEventListener('click',()=>{
+  const mapWrap=document.querySelector('.map-wrap');
+  if(!document.fullscreenElement){mapWrap.requestFullscreen?.();}else{document.exitFullscreen?.();}
+});
+document.addEventListener('fullscreenchange',()=>map.invalidateSize());
 function circlePolygon(lon, lat, radiusKm, points=48) {
   const coords=[]; const rLat=radiusKm/110.574; const rLon=radiusKm/(111.320*Math.cos(lat*Math.PI/180));
   for(let i=0;i<points;i++){const a=2*Math.PI*i/points;coords.push([lon+rLon*Math.cos(a),lat+rLat*Math.sin(a)]);} coords.push(coords[0]);
@@ -26,6 +59,21 @@ function circlePolygon(lon, lat, radiusKm, points=48) {
 }
 function dateOnly(value){ return value ? new Date(value).toISOString().slice(0,10) : 'غير متوفر'; }
 function assetHref(asset){ return asset?.href || ''; }
+async function downloadAsset(url, filename){
+  if(!url){$('status-text').textContent='لا يتوفر أصل تنزيل لهذه المشاهد.';return;}
+  try{
+    const response=await fetch(url);
+    if(!response.ok)throw new Error(`HTTP ${response.status}`);
+    const blob=await response.blob();
+    const objectUrl=URL.createObjectURL(blob);
+    const anchor=document.createElement('a');
+    anchor.href=objectUrl;anchor.download=filename||'geoint-satellite-source';
+    document.body.appendChild(anchor);anchor.click();anchor.remove();
+    setTimeout(()=>URL.revokeObjectURL(objectUrl),10000);
+  }catch(error){
+    window.open(url,'_blank','noopener');
+  }
+}
 function card(item){
   const assets=item.assets||{}; const thumb=assets.thumbnail||assets.rendered_preview||assets.visual||assets.overview;
   const imageUrl=thumb?assetHref(thumb):''; const original=assets.visual||assets.data||assets['red']||assets.thumbnail;
@@ -54,7 +102,14 @@ function card(item){
   const actions=document.createElement('div');actions.className='scene-actions';
   const details=document.createElement('a');details.href=item.links?.find(x=>x.rel==='self')?.href||'#';details.target='_blank';details.rel='noopener';details.textContent='سجل STAC';
   const originalLink=document.createElement('a');originalLink.href=assetHref(original)||details.href;originalLink.target='_blank';originalLink.rel='noopener';originalLink.textContent='الأصل / البيانات';
-  actions.append(details,originalLink);body.appendChild(actions);div.appendChild(body);return div;
+  actions.append(details,originalLink);
+  const download=document.createElement('button');
+  download.type='button';download.className='asset-download';download.textContent='⬇ تنزيل أصل المشهد';
+  download.addEventListener('click',()=>{
+    const href=assetHref(original)||imageUrl;
+    downloadAsset(href,`${item.id||'satellite-source'}-source`);
+  });
+  actions.append(download);body.appendChild(actions);div.appendChild(body);return div;
 }
 async function runSearch(e){
   e.preventDefault(); const lat=Number($('lat').value),lon=Number($('lon').value),radius=Number($('radius').value),start=$('start').value,end=$('end').value,cloud=Number($('cloud').value);
@@ -67,8 +122,19 @@ async function runSearch(e){
   const body={collections:[collection],intersects:circlePolygon(lon,lat,radius),datetime:`${start}T00:00:00Z/${end}T23:59:59Z`,limit:100};
   if(collection!=='sentinel-1-grd')body.query={'eo:cloud_cover':{lte:cloud}};
   try{
-    const response=await fetch(STAC_URL,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/geo+json'},body:JSON.stringify(body)});
-    if(!response.ok)throw new Error(`STAC HTTP ${response.status}`);
+    const provider=$('provider').value;
+    const stacUrl=STAC_PROVIDERS[provider]||STAC_URL;
+    const candidates=[stacUrl,STAC_URL,STAC_PROVIDERS['planetary-computer']].filter((url,index,urls)=>urls.indexOf(url)===index);
+    let response=null;
+    let providerError=null;
+    for(const candidate of candidates){
+      try{
+        const attempt=await fetch(candidate,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/geo+json'},body:JSON.stringify(body)});
+        if(attempt.ok){response=attempt;break;}
+        providerError=`STAC HTTP ${attempt.status}`;
+      }catch(error){providerError=error.message;}
+    }
+    if(!response)throw new Error(providerError||'تعذر الاتصال بجميع فهارس STAC');
     const data=await response.json();const items=(data.features||[]).filter(x=>x.properties?.datetime).sort((a,b)=>new Date(b.properties.datetime)-new Date(a.properties.datetime));
     currentItems=items;
     $('result-count').textContent=`${items.length} مشاهد`;$('status-text').textContent=`تم العثور على ${items.length} مشاهد مؤرخة تطابق مرشحات البحث.`;
@@ -190,5 +256,25 @@ $('export-html').addEventListener('click',()=>{
   if(!currentReport){$('analysis-status').textContent='شغّل المقارنة قبل تصدير التقرير.';return;}
   GEOINTIntelligence.downloadHtml(currentReport);
 });
+$('export-csv').addEventListener('click',()=>{
+  if(!currentReport){$('analysis-status').textContent='شغّل المقارنة قبل تصدير جدول الأدلة.';return;}
+  GEOINTIntelligence.downloadCsv(currentReport);
+});
+$('export-pdf').addEventListener('click',()=>{
+  if(!currentReport){$('analysis-status').textContent='شغّل المقارنة قبل إنشاء تقرير PDF.';return;}
+  GEOINTIntelligence.printPdf(currentReport);
+});
+function updateSourceLabel(){
+  const providerNames={'earth-search':'AWS Earth Search','planetary-computer':'Microsoft Planetary Computer','copernicus':'Copernicus Data Space'};
+  const collectionNames={'sentinel-2-l2a':'Sentinel-2 L2A','landsat-c2-l2':'Landsat C2 L2','sentinel-1-grd':'Sentinel-1 GRD'};
+  const note=document.querySelector('.source-note');
+  if(note)note.querySelector('span').textContent=`${providerNames[$('provider')?.value]||''} · ${collectionNames[$('collection')?.value]||''}`;
+}
+$('provider')?.addEventListener('change',updateSourceLabel);
+$('collection')?.addEventListener('change',updateSourceLabel);
+updateSourceLabel();
 function showError(message){$('status-text').textContent=message;$('results').innerHTML=`<div class="empty"><span>!</span><b>تعذر تنفيذ البحث</b><p>${message}</p></div>`;$('result-count').textContent='0 مشاهد';}
 $('search-form').addEventListener('submit',runSearch);
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
