@@ -110,11 +110,56 @@
     return cards;
   }
 
+  function buildTradecraft(result, items, location) {
+    const observationCount = items.length;
+    const datedObservations = items.filter(item => item.properties && item.properties.datetime).length;
+    const cloudValues = items.map(item => item.properties && item.properties['eo:cloud_cover']).filter(value => Number.isFinite(value));
+    const averageCloud = cloudValues.length ? cloudValues.reduce((sum, value) => sum + value, 0) / cloudValues.length : null;
+    const independentSources = [...new Set(items.map(item => item.collection || 'source').filter(Boolean))].length;
+
+    const hypotheses = [
+      { name: 'تغير فعلي موثق', evidence: result.percent >= 12 ? 'support' : result.percent >= 5 ? 'neutral' : 'conflict', rationale: 'التغير الرقمي أعيد قياسه بين مشهدين مؤرخين.' },
+      { name: 'تغير بسبب موسمية/إضاءة', evidence: result.percent < 5 ? 'support' : 'neutral', rationale: 'غياب ظاهرة قوية لا ينفي الاختلاف الموسمي أو الإضاءة.' },
+      { name: 'نتيجة من الغيوم/المعالجة', evidence: averageCloud !== null && averageCloud >= 10 ? 'support' : 'neutral', rationale: averageCloud !== null ? `متوسط الغيوم المعلن ${averageCloud.toFixed(1)}%.` : 'الغيوم غير مثبتة في بيانات المشهد.' }
+    ];
+
+    const collectionPlan = [
+      'جمع مشاهد إضافية من تاريخ محايد للشمس لتقليل أثر الزاوية والإضاءة.',
+      'مطابقة المشاهد تاريخيًا ومكانيًا والتحقق من COREGISTERED raster وCRS متطابق.',
+      'إضافة مصدر مستقل: Sentinel-1 للرادار، Landsat للحرارة، وNASA FIRMS للفرصة الحرارية.',
+      'تسجيل فجوات الجمع، الغيوم، الافتقار للنطاقات، وسلسلة المعالجة لدى المزود.'
+    ];
+
+    const judgment = result.percent >= 12
+      ? 'يوجد تباين بصري واسع يتطلب تحققًا تقنيًا ومصدرًا مستقلًا.'
+      : result.percent >= 5
+        ? 'يوجد تباين بصري محدود، ولا يثبت أن التغير ناتج عن حدث بعينه.'
+        : 'لا يدعم الدليل البصري الحالي حكمًا إيجابيًا قويًا، ويظل التفسير البديل قائمًا.';
+
+    return {
+      report_id: `GEO-${typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID().slice(0, 8).toUpperCase() : `${Date.now().toString(36).toUpperCase()}`}`,
+      key_judgment: judgment,
+      decision_significance: result.percent >= 12 ? 'يتطلب فحصًا عاجلًا متعدد المصادر' : 'يتطلب متابعة وتحسين جودة الأدلة',
+      collection_gap: independentSources < 2
+        ? 'لا يوجد حتى الآن تحقق مستقل من مستشعر ثاني؛ الدليل أحادي المصدر.'
+        : 'توجد مصادر مجموعة متنوعة؛ يلزم مطابقة زمنية ومكانية دقيقة.',
+      hypotheses,
+      collection_plan: collectionPlan,
+      source_assessment: [
+        { rating: 'A', label: 'جدارة المصدر', value: 'مؤسسة STAC عامة موثقة أو مزود مسجل، مع رابط أصل قابل للتحقق.' },
+        { rating: '2', label: 'دقة المعلومة', value: `${datedObservations}/${observationCount} مشاهد مؤرخة؛ تاريخ الالتقاط، لا تاريخ الرفع، هو معيار الفصل.` },
+        { rating: 'LIMITED', label: 'حالة التحليل', value: 'معاينة مصغرة لا توفر orthorectified pixel-geolocation وتجانس طيفيًا.' }
+      ]
+    };
+  }
+
   function reportObject(result, items, location) {
+    const tradecraft = buildTradecraft(result, items, location);
     return {
       schema: 'geoint-satellite/analytical-report/v1',
       generated_at: new Date().toISOString(),
       location,
+      tradecraft,
       data_grade: 'معاينات STAC أصلية عند توفرها؛ المقارنة البكسلية ليست تحليلاً جغرافيًا مسندًا أو Raster orthorectified.',
       geometry_status: 'غير مسند تلقائيًا؛ يلزم COREGISTERED rasters وEPSG متطابق ومصدر غطاء ارتفاع.',
       analysis: result,
@@ -159,14 +204,16 @@
 
   function downloadCsv(report) {
     const rows = [
-      ['schema', 'location_lat', 'location_lon', 'analysis', 'confidence', 'percent', 'observation_id', 'collection', 'acquired_at', 'cloud_cover', 'stac'],
+      ['schema', 'report_id', 'location_lat', 'location_lon', 'analysis', 'confidence', 'percent', 'key_judgment', 'observation_id', 'collection', 'acquired_at', 'cloud_cover', 'stac'],
       ...report.observations.map(item => [
         report.schema,
+        report.tradecraft.report_id,
         report.location.lat,
         report.location.lon,
         report.analysis.title,
         report.analysis.confidence,
         report.analysis.percent,
+        report.tradecraft.key_judgment,
         item.id,
         item.collection,
         item.acquired_at,
@@ -194,6 +241,10 @@
       <h2>المنهجية وضبط الجودة</h2><table><tr><th>المقارنة المكانية</th><td>${escape(report.methodology.spatial_comparison)}</td></tr><tr><th>المقارنة الزمنية</th><td>${escape(report.methodology.temporal_comparison)}</td></tr><tr><th>نموذج الثقة</th><td>${escape(report.methodology.confidence_model)}</td></tr><tr><th>التحقق الخارجي</th><td>${escape(report.methodology.external_validation)}</td></tr><tr><th>درجة البيانات</th><td>${escape(report.data_grade)}</td></tr><tr><th>حالة الهندسة</th><td>${escape(report.geometry_status)}</td></tr></table>
       <h2>المشاهد</h2>${report.observations.map(item => `<div class="card"><b>${escape(item.collection)}</b><br>${escape(item.id)}<br>${escape(item.acquired_at)}<br><a href="${escape(item.stac)}">سجل STAC</a></div>`).join('')}
       <h2>الفرضيات البديلة</h2><ul>${report.alternative_hypotheses.map(item => `<li>${escape(item)}</li>`).join('')}</ul>
+      <h2>الحكم التحليلي الرئيسي</h2><div class="card">${escape(report.tradecraft.key_judgment)}</div>
+      <h2>مصفوفة الفرضيات المتنافسة</h2><table><tr><th>الفرضية</th><th>الحالة</th><th>التبرير</th></tr>${report.tradecraft.hypotheses.map(item=>`<tr><td>${escape(item.name)}</td><td>${escape(item.evidence)}</td><td>${escape(item.rationale)}</td></tr>`).join('')}</table>
+      <h2>خطة جمع الإضافية</h2><ol>${report.tradecraft.collection_plan.map(item=>`<li>${escape(item)}</li>`).join('')}</ol>
+      <h2>تقييم المصادر وسلسلة الحيازة</h2><table><tr><th>التقييم</th><th>البند</th><th>الدليل</th></tr>${report.tradecraft.source_assessment.map(item=>`<tr><td>${escape(item.rating)}</td><td>${escape(item.label)}</td><td>${escape(item.value)}</td></tr>`).join('')}</table>
       <h2>القيود</h2><p>${escape(report.analysis.limit)}</p><p>${escape(report.prohibited_claim)}</p></main>`;
     const blob = new Blob([html], { type: 'text/html' });
     const url = URL.createObjectURL(blob);
@@ -218,6 +269,9 @@
       <h2>منهجية وتحليل مؤشرات</h2><table><tr><th>الموقع</th><td>${escape(report.location.lat)}, ${escape(report.location.lon)}</td></tr><tr><th>الثقة الرقمية</th><td>${escape(report.analysis.confidence)}</td></tr><tr><th>التغير المرئي</th><td>${escape(report.analysis.percent.toFixed(2))}%</td></tr><tr><th>المؤشرات</th><td>${escape(report.analysis.indicators.join(' · '))}</td></tr></table>
       <h2>المشاهد والدليل</h2>${report.observations.map(item => `<div class="card"><b>${escape(item.collection)} — ${escape(item.id)}</b><br>التاريخ: ${escape(item.acquired_at)} · الغيوم: ${escape(item.cloud_cover ?? 'غير متوفر')}<br>${escape(item.stac)}</div>`).join('')}
       <h2>الفرضيات البديلة</h2><p>التغيّر الموسمي، الاختلافات الشمسية، الغيوم، الظلال، معالجة المزود، والبناء غير المقصود محتملة وقد تنتج نمطًا مطابقًا جزئيًا.</p>
+      <h2>الحكم التحليلي</h2><div class="card">${escape(report.tradecraft.key_judgment)}</div>
+      <h2>مصفوفة الفرضيات المتنافسة</h2><table><tr><th>الفرضية</th><th>الحالة</th><th>التبرير</th></tr>${report.tradecraft.hypotheses.map(item=>`<tr><td>${escape(item.name)}</td><td>${escape(item.evidence)}</td><td>${escape(item.rationale)}</td></tr>`).join('')}</table>
+      <h2>خطة جمع الإضافة</h2><ol>${report.tradecraft.collection_plan.map(item=>`<li>${escape(item)}</li>`).join('')}</ol>
       <h2>درجة البيانات والهندسة</h2><p>${escape(report.data_grade)}</p><p>${escape(report.geometry_status)}</p>
       <h2>القيود</h2><p>${escape(report.analysis.limit)}</p><p>${escape(report.disposition)}</p><p>${escape(report.prohibited_claim)}</p>
       <footer>تقرير إشاري قابل للتدقيق؛ لا يستخدم بديلاً عن مسح ميداني أو بيانات محكومة الحقوق.</footer></main>`);

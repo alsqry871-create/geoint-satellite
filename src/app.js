@@ -276,9 +276,42 @@ async function runCompare(){
         <code>${result.limit}</code>
       </article>
     `);
+    renderTradecraft(currentReport.tradecraft);
     $('analysis-status').textContent='اكتمل التحليل المحلي؛ راجع القيود ومصدر البيانات.';
   }catch(err){$('analysis-status').textContent=err.message;$('ai-report').innerHTML=`<p class="analysis-error">${err.message}. جرّب مشهدين بصريين من Sentinel-2 أو Landsat.</p>`;}
   finally{button.disabled=false;}
+}
+function renderTradecraft(tradecraft){
+  if(!tradecraft)return;
+  $('tradecraft-panel').hidden=false;
+  $('report-id').textContent=`REPORT: ${tradecraft.report_id}`;
+  $('key-judgment').textContent=tradecraft.key_judgment;
+  $('decision-significance').textContent=tradecraft.decision_significance;
+  $('collection-gap').textContent=tradecraft.collection_gap;
+  $('hypothesis-matrix').innerHTML=`
+    <div class="matrix-row"><strong>الفرضية</strong><strong>دعم</strong><strong>تعارض</strong><strong>ملاحظة</strong></div>
+    ${tradecraft.hypotheses.map(hypothesis=>`
+      <div class="matrix-row">
+        <strong>${hypothesis.name}</strong>
+        <span class="matrix-cell ${hypothesis.evidence==='support'?'support':'neutral'}">${hypothesis.evidence==='support'?'أقوى':'—'}</span>
+        <span class="matrix-cell ${hypothesis.evidence==='conflict'?'conflict':'neutral'}">${hypothesis.evidence==='conflict'?'ضعيف':'—'}</span>
+        <span class="matrix-cell neutral">${hypothesis.rationale}</span>
+      </div>`).join('')}
+  `;
+  $('source-assessment').innerHTML=tradecraft.source_assessment.map(source=>`
+    <div class="source-row"><span>${source.rating}</span> · ${source.label}<br>${source.value}</div>
+  `).join('');
+  $('collection-plan').innerHTML=tradecraft.collection_plan.map((item,index)=>`
+    <div class="plan-row"><strong>${String(index+1).padStart(2,'0')}</strong> · ${item}</div>
+  `).join('');
+  $('audit-chain').innerHTML=`
+    <div class="audit-row"><strong>المصدر</strong> · STAC item IDs وروابط self وassets</div>
+    <div class="audit-row"><strong>الوقت</strong> · تاريخ الالتقاط، وليست تاريخ الرفع أو المعالجة</div>
+    <div class="audit-row"><strong>التنزيل</strong> · تقرير JSON/CSV/HTML محكوم بعنوان التقرير</div>
+  `;
+  const judgmentClass=currentReport?.analysis?.confidence?.includes('مرتفع')?'medium':currentReport?.analysis?.confidence?.includes('متوسط')?'medium':'low';
+  $('judgment-confidence').className=`confidence ${judgmentClass}`;
+  $('judgment-confidence').textContent=`ثقة تحليلية: ${currentReport?.analysis?.confidence||'غير محسومة'}`;
 }
 $('compare-button').addEventListener('click',runCompare);
 $('export-json').addEventListener('click',()=>{

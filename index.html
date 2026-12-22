@@ -41,8 +41,6 @@
               <option value="sentinel-2-l2a">Sentinel-2 L2A · بصري / NIR</option>
               <option value="landsat-c2-l2">Landsat C2 L2 · حراري / بصري</option>
               <option value="sentinel-1-grd">Sentinel-1 GRD · رادار</option>
-              <option value="naip">NAIP · تصوير جوي عالي الدقة</option>
-              <option value="modis-terra">MODIS Terra · حراري وسطي التردد</option>
             </select>
           </label>
           <label>فهرس المزود
@@ -108,6 +106,47 @@
             <button id="export-pdf" type="button">طباعة / حفظ PDF</button>
           </div>
         </div>
+        <section class="tradecraft-panel" id="tradecraft-panel" hidden>
+          <div class="tradecraft-head">
+            <div>
+              <p class="eyebrow">TRADECRAFT / ANALYTIC WORKFLOW</p>
+              <h2>منتج استخبارات مصقول</h2>
+            </div>
+            <span id="report-id" class="report-id">REPORT: --</span>
+          </div>
+          <div class="judgment-grid">
+            <article>
+              <span>الحكم التحليلي الرئيسي</span>
+              <h3 id="key-judgment">بانتظار نتائج المشاهد.</h3>
+              <div id="judgment-confidence" class="confidence low">ثقة غير محسومة</div>
+            </article>
+            <article>
+              <span>دلالة القرار</span>
+              <h3 id="decision-significance">مؤشرات فقط</h3>
+              <p id="collection-gap">يتطلب مزيدًا من الأدلة المستقلة.</p>
+            </article>
+          </div>
+          <div class="tradecraft-grid">
+            <article>
+              <h3>مصفوفة فرضيات متنافسة</h3>
+              <div id="hypothesis-matrix" class="matrix"></div>
+            </article>
+            <article>
+              <h3>تقييم المصادر</h3>
+              <div id="source-assessment" class="source-assessment"></div>
+            </article>
+          </div>
+          <div class="tradecraft-grid">
+            <article>
+              <h3>خطة جمع الإضافة</h3>
+              <div id="collection-plan" class="collection-plan"></div>
+            </article>
+            <article>
+              <h3>سلسلة الحيازة والتدقيق</h3>
+              <div id="audit-chain" class="audit-chain"></div>
+            </article>
+          </div>
+        </section>
         <div class="results-head"><div><h2>المشاهد المكتشفة</h2><p id="status-text">حدد المنطقة والفترة ثم ابدأ البحث.</p></div><span id="result-count" class="count">0 مشاهد</span></div>
         <div id="results" class="results"><div class="empty"><span>◎</span><b>لا توجد نتائج بعد</b><p>ستظهر هنا المشاهد الفضائية المطابقة.</p></div></div>
       </section>
