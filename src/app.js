@@ -7,6 +7,7 @@ let footprintLayer = L.geoJSON(null, { style: { color: '#65d5b0', weight: 2, fil
 const $ = id => document.getElementById(id);
 let currentItems = [];
 const selectedItems = new Map();
+let currentReport = null;
 $('end').value = new Date().toISOString().slice(0,10);
 $('cloud').addEventListener('input', () => $('cloud-value').textContent = `${$('cloud').value}%`);
 function updateLocation(lat, lon) {
@@ -160,10 +161,34 @@ async function runCompare(){
     };
     metric.note=notes[mode];
     $('ai-report').innerHTML=formatReport(items,metric,mode);
+    const result=GEOINTIntelligence.analyze({mode,percent:metric.percent,brightnessDelta:metric.brightnessDelta});
+    currentReport=GEOINTIntelligence.reportObject(result,items,{lat:$('lat').value,lon:$('lon').value});
+    const cards=GEOINTIntelligence.evidenceCards(result,items,{lat:$('lat').value,lon:$('lon').value});
+    $('evidence-grid').innerHTML=cards.map(card=>`
+      <article class="evidence-card">
+        <span>${card.title}</span><strong>${dateOnly(card.date)}</strong>
+        <small>${card.source}</small><code>${card.id}</code>
+      </article>
+    `).join('');
+    $('evidence-grid').insertAdjacentHTML('beforeend',`
+      <article class="evidence-card findings-card">
+        <span>استنتاجات آلية</span><strong>${result.confidence}</strong>
+        <small>${result.findings.join(' ')}</small>
+        <code>${result.limit}</code>
+      </article>
+    `);
     $('analysis-status').textContent='اكتمل التحليل المحلي؛ راجع القيود ومصدر البيانات.';
   }catch(err){$('analysis-status').textContent=err.message;$('ai-report').innerHTML=`<p class="analysis-error">${err.message}. جرّب مشهدين بصريين من Sentinel-2 أو Landsat.</p>`;}
   finally{button.disabled=false;}
 }
 $('compare-button').addEventListener('click',runCompare);
+$('export-json').addEventListener('click',()=>{
+  if(!currentReport){$('analysis-status').textContent='شغّل المقارنة قبل تصدير دليل الأدلة.';return;}
+  GEOINTIntelligence.downloadJson(currentReport);
+});
+$('export-html').addEventListener('click',()=>{
+  if(!currentReport){$('analysis-status').textContent='شغّل المقارنة قبل تصدير التقرير.';return;}
+  GEOINTIntelligence.downloadHtml(currentReport);
+});
 function showError(message){$('status-text').textContent=message;$('results').innerHTML=`<div class="empty"><span>!</span><b>تعذر تنفيذ البحث</b><p>${message}</p></div>`;$('result-count').textContent='0 مشاهد';}
 $('search-form').addEventListener('submit',runSearch);

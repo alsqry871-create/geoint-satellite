@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="description" content="GEOINT Satellite — البحث المفتوح عن مشاهد الأقمار الصناعية حسب الموقع والتاريخ." />
   <title>GEOINT Satellite | البحث الفضائي</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1220'/%3E%3Ctext x='32' y='43' font-size='38' text-anchor='middle' fill='%2365d5b0' font-family='Arial'%3EG%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
   <link rel="stylesheet" href="src/styles.css" />
 </head>
@@ -44,6 +45,11 @@
               <option value="ndvi">دليل الغطاء النباتي NDVI</option>
               <option value="thermal">مؤشرات الحرارة والانبعاثات الحرارية</option>
               <option value="smoke">مؤشرات دخان/هبوط الغطاء بصريًا</option>
+              <option value="excavation">حفر ومناطق أرض مكشوفة</option>
+              <option value="camouflage">تمويه نباتي/ترابي وطرق وهمية</option>
+              <option value="historical">مواقع حفر قديمة غير نشطة</option>
+              <option value="vehicles">نشاط مركبات ومعدات حفر</option>
+              <option value="subsurface">تنبيه تحت سطح الأرض (مؤشرات فقط)</option>
             </select>
           </label>
           <button id="search-button" type="submit"><span>⌕</span> البحث عن المشاهد</button>
@@ -60,6 +66,11 @@
           </div>
           <div id="timeline" class="timeline"></div>
           <div id="ai-report" class="ai-report"></div>
+          <div class="evidence-grid" id="evidence-grid"></div>
+          <div class="report-actions">
+            <button id="export-json" class="secondary" type="button">تصدير دليل JSON</button>
+            <button id="export-html" type="button">تصدير تقرير HTML</button>
+          </div>
         </div>
         <div class="results-head"><div><h2>المشاهد المكتشفة</h2><p id="status-text">حدد المنطقة والفترة ثم ابدأ البحث.</p></div><span id="result-count" class="count">0 مشاهد</span></div>
         <div id="results" class="results"><div class="empty"><span>◎</span><b>لا توجد نتائج بعد</b><p>ستظهر هنا المشاهد الفضائية المطابقة.</p></div></div>
@@ -68,6 +79,7 @@
   </main>
   <footer>GEOINT Satellite · Open satellite discovery · لا تمثل النتائج تحليلاً استخباراتياً أو إثباتاً لحدث.</footer>
   <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="src/intelligence.js"></script>
   <script src="src/app.js"></script>
 </body>
 </html>
