@@ -153,12 +153,13 @@
     };
   }
 
-  function reportObject(result, items, location) {
+  function reportObject(result, items, location, provider) {
     const tradecraft = buildTradecraft(result, items, location);
     return {
       schema: 'geoint-satellite/analytical-report/v1',
       generated_at: new Date().toISOString(),
       location,
+      catalog_provider: provider,
       tradecraft,
       data_grade: 'معاينات STAC أصلية عند توفرها؛ المقارنة البكسلية ليست تحليلاً جغرافيًا مسندًا أو Raster orthorectified.',
       geometry_status: 'غير مسند تلقائيًا؛ يلزم COREGISTERED rasters وEPSG متطابق ومصدر غطاء ارتفاع.',
@@ -238,6 +239,7 @@
       <main><h1>${escape(report.analysis.title)}</h1><p class="muted">${escape(report.generated_at)} · ثقة: ${escape(report.analysis.confidence)}</p>
       <div class="card">${escape(report.analysis.findings.join(' '))}</div>
       <h2>الملاحظات الرقمية</h2><table><tr><th>المؤشر</th><td>${escape(report.analysis.percent.toFixed(2))}% تغير</td></tr><tr><th>الموقع</th><td>${escape(report.location.lat)}, ${escape(report.location.lon)}</td></tr></table>
+      <p>فهرس الكتالوج: ${escape(report.catalog_provider)}</p>
       <h2>المنهجية وضبط الجودة</h2><table><tr><th>المقارنة المكانية</th><td>${escape(report.methodology.spatial_comparison)}</td></tr><tr><th>المقارنة الزمنية</th><td>${escape(report.methodology.temporal_comparison)}</td></tr><tr><th>نموذج الثقة</th><td>${escape(report.methodology.confidence_model)}</td></tr><tr><th>التحقق الخارجي</th><td>${escape(report.methodology.external_validation)}</td></tr><tr><th>درجة البيانات</th><td>${escape(report.data_grade)}</td></tr><tr><th>حالة الهندسة</th><td>${escape(report.geometry_status)}</td></tr></table>
       <h2>المشاهد</h2>${report.observations.map(item => `<div class="card"><b>${escape(item.collection)}</b><br>${escape(item.id)}<br>${escape(item.acquired_at)}<br><a href="${escape(item.stac)}">سجل STAC</a></div>`).join('')}
       <h2>الفرضيات البديلة</h2><ul>${report.alternative_hypotheses.map(item => `<li>${escape(item)}</li>`).join('')}</ul>
@@ -267,6 +269,7 @@
       <main><header class="header"><h1>${escape(report.analysis.title)}</h1><p>GEOINT Satellite · ${escape(report.generated_at)}</p></header>
       <h2>ملخص تنفيذي</h2><div class="card">${escape(report.analysis.findings.join(' '))}</div>
       <h2>منهجية وتحليل مؤشرات</h2><table><tr><th>الموقع</th><td>${escape(report.location.lat)}, ${escape(report.location.lon)}</td></tr><tr><th>الثقة الرقمية</th><td>${escape(report.analysis.confidence)}</td></tr><tr><th>التغير المرئي</th><td>${escape(report.analysis.percent.toFixed(2))}%</td></tr><tr><th>المؤشرات</th><td>${escape(report.analysis.indicators.join(' · '))}</td></tr></table>
+      <p>فهرس الكتالوج: ${escape(report.catalog_provider)}</p>
       <h2>المشاهد والدليل</h2>${report.observations.map(item => `<div class="card"><b>${escape(item.collection)} — ${escape(item.id)}</b><br>التاريخ: ${escape(item.acquired_at)} · الغيوم: ${escape(item.cloud_cover ?? 'غير متوفر')}<br>${escape(item.stac)}</div>`).join('')}
       <h2>الفرضيات البديلة</h2><p>التغيّر الموسمي، الاختلافات الشمسية، الغيوم، الظلال، معالجة المزود، والبناء غير المقصود محتملة وقد تنتج نمطًا مطابقًا جزئيًا.</p>
       <h2>الحكم التحليلي</h2><div class="card">${escape(report.tradecraft.key_judgment)}</div>

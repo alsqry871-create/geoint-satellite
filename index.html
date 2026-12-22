@@ -45,9 +45,8 @@
           </label>
           <label>فهرس المزود
             <select id="provider">
-              <option value="earth-search">AWS Earth Search</option>
-              <option value="planetary-computer">Microsoft Planetary Computer</option>
-              <option value="copernicus">Copernicus Data Space STAC</option>
+              <option value="earth-search">Earth Search · مفتوح</option>
+              <option value="planetary-computer">Planetary Computer · مفتوح</option>
             </select>
           </label>
           <div data-field="location">
@@ -76,7 +75,15 @@
           <button id="search-button" type="submit"><span>⌕</span> البحث عن المشاهد</button>
           <button id="reset-button" class="secondary" type="button">إعادة ضبط الموقع</button>
         </form>
-        <div class="source-note"><b>مصدر البيانات</b><span>Earth Search STAC · Sentinel‑2 L2A</span><small>تُعرض النتائج بحسب وقت الالتقاط المسجل لدى المصدر، وليس تاريخ رفع الملف.</small></div>
+        <div class="source-note"><b>مصدر البيانات</b><span>Earth Search (عام) · Sentinel‑2 L2A</span><small id="source-note-detail">فهرس عام مجاني؛ الدقة والتوفر يعتمدان على مجموعة البيانات والمصدر.</small></div>
+        <div class="open-portals">
+          <b>بوابات صور مجانية</b>
+          <a href="https://browser.dataspace.copernicus.eu/" target="_blank" rel="noopener">Copernicus Browser · Sentinel-1/2</a>
+          <a href="https://earthexplorer.usgs.gov/" target="_blank" rel="noopener">USGS EarthExplorer · Landsat</a>
+          <a href="https://worldview.earthdata.nasa.gov/" target="_blank" rel="noopener">NASA Worldview · مشاهد عالمية</a>
+          <a href="https://firms.modaps.eosdis.nasa.gov/map/" target="_blank" rel="noopener">NASA FIRMS · حرائق/حرارة</a>
+          <small>صور Sentinel/Landsat متاحة مجانًا لكن دقتها أقل من صور تجارية عالية الدقة؛ FIRMS يرصد بؤر حرارية واسعة ولا يحدد مركبات أو أفرادًا.</small>
+        </div>
       </aside>
       <section class="results-area">
         <div class="map-wrap">

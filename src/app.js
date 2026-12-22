@@ -1,8 +1,11 @@
 const STAC_URL = 'https://earth-search.aws.element84.com/v1/search';
 const STAC_PROVIDERS = {
   'earth-search': 'https://earth-search.aws.element84.com/v1/search',
-  'planetary-computer': 'https://planetarycomputer.microsoft.com/api/stac/v1/search',
-  'copernicus': 'https://stac.dataspace.copernicus.eu/v1/search'
+  'planetary-computer': 'https://planetarycomputer.microsoft.com/api/stac/v1/search'
+};
+const PROVIDER_COLLECTIONS = {
+  'earth-search': new Set(['sentinel-2-l2a', 'landsat-c2-l2', 'sentinel-1-grd']),
+  'planetary-computer': new Set(['sentinel-2-l2a', 'landsat-c2-l2', 'sentinel-1-grd'])
 };
 const map = L.map('map', { zoomControl: true }).setView([15.439904, 44.165822], 12);
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
@@ -132,22 +135,16 @@ async function runSearch(e){
   updateLocation(lat,lon);map.fitBounds(searchCircle.getBounds(),{padding:[20,20]});
   const button=$('search-button');button.disabled=true;button.textContent='جارٍ البحث في الأرشيف…';$('status-text').textContent='الاتصال بفهرس STAC العام…';$('results').innerHTML='';footprintLayer.clearLayers();selectedItems.clear();
   const collection=$('collection').value;
+  const provider=$('provider').value;
+  if(!PROVIDER_COLLECTIONS[provider]?.has(collection)){
+    return showError('هذه المجموعة غير متاحة في الفهرس المختار. اختر مجموعة مدعومة أو غيّر الفهرس.');
+  }
   const body={collections:[collection],intersects:circlePolygon(lon,lat,radius),datetime:`${start}T00:00:00Z/${end}T23:59:59Z`,limit:100};
   if(collection!=='sentinel-1-grd')body.query={'eo:cloud_cover':{lte:cloud}};
   try{
-    const provider=$('provider').value;
     const stacUrl=STAC_PROVIDERS[provider]||STAC_URL;
-    const candidates=[stacUrl,STAC_URL,STAC_PROVIDERS['planetary-computer']].filter((url,index,urls)=>urls.indexOf(url)===index);
-    let response=null;
-    let providerError=null;
-    for(const candidate of candidates){
-      try{
-        const attempt=await fetch(candidate,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/geo+json'},body:JSON.stringify(body)});
-        if(attempt.ok){response=attempt;break;}
-        providerError=`STAC HTTP ${attempt.status}`;
-      }catch(error){providerError=error.message;}
-    }
-    if(!response)throw new Error(providerError||'تعذر الاتصال بجميع فهارس STAC');
+    const response=await fetch(stacUrl,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/geo+json'},body:JSON.stringify(body)});
+    if(!response.ok)throw new Error(`${provider} STAC HTTP ${response.status}`);
     const data=await response.json();const items=(data.features||[]).filter(x=>x.properties?.datetime).sort((a,b)=>new Date(b.properties.datetime)-new Date(a.properties.datetime));
     currentItems=items;
     $('result-count').textContent=`${items.length} مشاهد`;$('status-text').textContent=`تم العثور على ${items.length} مشاهد مؤرخة تطابق مرشحات البحث.`;
@@ -261,7 +258,7 @@ async function runCompare(){
     metric.note=notes[mode];
     $('ai-report').innerHTML=formatReport(items,metric,mode);
     const result=GEOINTIntelligence.analyze({mode,percent:metric.percent,brightnessDelta:metric.brightnessDelta});
-    currentReport=GEOINTIntelligence.reportObject(result,items,{lat:$('lat').value,lon:$('lon').value});
+    currentReport=GEOINTIntelligence.reportObject(result,items,{lat:$('lat').value,lon:$('lon').value},$('provider').value);
     const cards=GEOINTIntelligence.evidenceCards(result,items,{lat:$('lat').value,lon:$('lon').value});
     $('evidence-grid').innerHTML=cards.map(card=>`
       <article class="evidence-card">
@@ -331,10 +328,14 @@ $('export-pdf').addEventListener('click',()=>{
   GEOINTIntelligence.printPdf(currentReport);
 });
 function updateSourceLabel(){
-  const providerNames={'earth-search':'AWS Earth Search','planetary-computer':'Microsoft Planetary Computer','copernicus':'Copernicus Data Space'};
+  const providerNames={'earth-search':'Earth Search (عام)','planetary-computer':'Microsoft Planetary Computer (عام)'};
   const collectionNames={'sentinel-2-l2a':'Sentinel-2 L2A','landsat-c2-l2':'Landsat C2 L2','sentinel-1-grd':'Sentinel-1 GRD'};
   const note=document.querySelector('.source-note');
   if(note)note.querySelector('span').textContent=`${providerNames[$('provider')?.value]||''} · ${collectionNames[$('collection')?.value]||''}`;
+  const detail=$('source-note-detail');
+  if(detail)detail.textContent=$('provider')?.value==='planetary-computer'
+    ? 'بحث الكتالوج عام؛ قد تتطلب روابط الأصول توقيعًا أو شروط وصول خاصة بالمجموعة.'
+    : 'فهرس عام مجاني؛ الدقة والتوفر يعتمدان على مجموعة البيانات والمصدر.';
 }
 $('provider')?.addEventListener('change',updateSourceLabel);
 $('collection')?.addEventListener('change',updateSourceLabel);
